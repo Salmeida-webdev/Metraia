@@ -57,6 +57,20 @@ export default function WorkspaceApp({ onSignOut }: { onSignOut: () => void }) {
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   useEffect(() => { if (!toast) return; const timeout = setTimeout(() => setToast(""), 3800); return () => clearTimeout(timeout); }, [toast]);
   useEffect(() => { const open = (event: Event) => setSelectedTaskId((event as CustomEvent<string>).detail); document.addEventListener("open-task", open); return () => document.removeEventListener("open-task", open); }, []);
+  useEffect(() => {
+    if (!mobileMenu) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileMenu(false); };
+    const closeOnWideScreen = () => { if (window.innerWidth > 820) setMobileMenu(false); };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", closeOnWideScreen);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", closeOnWideScreen);
+    };
+  }, [mobileMenu]);
 
   const act = async (action: string, payload: any, successMessage = "Alterações salvas.") => {
     setSaving(true);
@@ -99,7 +113,8 @@ export default function WorkspaceApp({ onSignOut }: { onSignOut: () => void }) {
   const activeTasks = data.tasks.filter((task) => task.status !== "done");
   const unreadCount = data.notifications.filter((item) => !item.readAt).length;
   return <main className="app-shell">
-    <aside className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`}>
+    {mobileMenu && <button type="button" className="sidebar-scrim" aria-label="Fechar navegação" onClick={() => setMobileMenu(false)} />}
+    <aside id="primary-navigation" className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`}>
       <div className="brand-lockup"><img src="/metraia-logo-aprovada-transparente.png" alt="Metraia" className="brand-logo" /><button className="mobile-close icon-button" onClick={() => setMobileMenu(false)} aria-label="Fechar navegação"><X size={18} /></button></div>
       <div className="workspace-switch"><div className="workspace-avatar">V</div><div className="workspace-name"><strong>Estúdio Vértice</strong><small>Equipe de produto</small></div><ChevronDown size={15} /></div>
       <nav aria-label="Navegação principal">
@@ -120,7 +135,7 @@ export default function WorkspaceApp({ onSignOut }: { onSignOut: () => void }) {
     </aside>
 
     <section className="main-column">
-      <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Abrir navegação"><Menu size={19} /></button><span className="breadcrumb">Estúdio Vértice</span><span className="breadcrumb-slash">/</span><strong>{viewLabels[view]}</strong></div><div className="topbar-right"><div className="profile-switch" aria-label={`Perfil atual: ${data.actor.name}, ${roleLabels[data.actor.role]}`}><Users size={15} /><span>{data.actor.name} · {roleLabels[data.actor.role]}</span></div><button className="icon-button notification-trigger" aria-label={`Notificações${unreadCount ? `, ${unreadCount} não lidas` : ""}`} onClick={() => setShowNotifications((value) => !value)}><Bell size={18} />{unreadCount > 0 && <span className="notification-dot" />}</button><Avatar user={data.actor} size="small" /><button className="signout-link" type="button" onClick={async () => { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); onSignOut(); }} title="Sair do perfil" aria-label="Sair do perfil"><LogOut size={17} /></button></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu-button" aria-controls="primary-navigation" aria-expanded={mobileMenu} onClick={() => setMobileMenu(true)} aria-label="Abrir navegação"><Menu size={19} /></button><span className="breadcrumb">Estúdio Vértice</span><span className="breadcrumb-slash">/</span><strong>{viewLabels[view]}</strong></div><div className="topbar-right"><div className="profile-switch" aria-label={`Perfil atual: ${data.actor.name}, ${roleLabels[data.actor.role]}`}><Users size={15} /><span>{data.actor.name} · {roleLabels[data.actor.role]}</span></div><button className="icon-button notification-trigger" aria-label={`Notificações${unreadCount ? `, ${unreadCount} não lidas` : ""}`} onClick={() => setShowNotifications((value) => !value)}><Bell size={18} />{unreadCount > 0 && <span className="notification-dot" />}</button><Avatar user={data.actor} size="small" /><button className="signout-link" type="button" onClick={async () => { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); onSignOut(); }} title="Sair do perfil" aria-label="Sair do perfil"><LogOut size={17} /></button></div></header>
 
       <div className="page-content">
         {view === "overview" && <Overview data={data} overdue={overdueTasks} blocked={blockedTasks} dueSoon={dueSoon} activeTasks={activeTasks} taskById={taskById} onNavigate={navigate} onOpenProject={openProject} onOpenTask={setSelectedTaskId} />}
